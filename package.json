@@ -1,0 +1,17 @@
+{
+  "name": "marathon-display-system",
+  "version": "1.0.0",
+  "description": "Real-time marathon runner display system with QR scanning",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "csv-parse": "^5.5.3",
+    "express": "^4.18.2",
+    "multer": "^2.1.1",
+    "uuid": "^14.0.0",
+    "ws": "^8.16.0"
+  }
+}

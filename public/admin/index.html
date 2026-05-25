@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Marathon Admin Panel</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --neon: #00f5ff;
+    --neon-dim: rgba(0,245,255,0.12);
+    --orange: #ff6b35;
+    --green: #00ff88;
+    --red: #ff4444;
+    --gold: #ffd700;
+    --bg: #060a10;
+    --surface: #0c1119;
+    --surface2: #111826;
+    --surface3: #18202e;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #dde3ef;
+    --muted: rgba(255,255,255,0.38);
+    --radius: 10px;
+  }
+
+  html, body {
+    height: 100%; background: var(--bg); color: var(--text);
+    font-family: 'Inter', sans-serif; font-size: 14px;
+  }
+
+  /* ── SCROLLBAR ────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--surface2); }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 5px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.5); }
+
+  /* ── LAYOUT ───────────────────────────────────────────────── */
+  .app {
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    grid-template-rows: 56px 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── HEADER ──────────────────────────────────────────────── */
+  header {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 1.5rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-left { display: flex; align-items: center; gap: 0.75rem; }
+  .h-icon {
+    width: 30px; height: 30px;
+    background: linear-gradient(135deg, var(--neon), var(--orange));
+    border-radius: 7px; display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+  }
+  .h-title {
+    font-family: 'Oswald', sans-serif; font-size: 1.1rem;
+    font-weight: 600; letter-spacing: 0.1em; color: #fff;
+  }
+  .h-sub { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+
+  .header-links {
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .ext-link {
+    padding: 0.35rem 0.9rem;
+    border-radius: 6px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04);
+    color: var(--muted); font-size: 0.72rem; font-weight: 500;
+    letter-spacing: 0.06em; cursor: pointer; text-decoration: none;
+    transition: all 0.2s;
+  }
+  .ext-link:hover { background: var(--neon-dim); color: var(--neon); border-color: rgba(0,245,255,0.25); }
+  .ext-link.primary {
+    background: linear-gradient(135deg, var(--neon), #00a8ff);
+    color: #000; border-color: transparent; font-weight: 700;
+  }
+  .ext-link.primary:hover { opacity: 0.85; }
+
+  /* ── SIDEBAR NAV ─────────────────────────────────────────── */
+  nav {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 1rem 0;
+    overflow-y: auto;
+  }
+  .nav-label {
+    font-size: 0.55rem; letter-spacing: 0.25em;
+    text-transform: uppercase; color: var(--muted);
+    padding: 0.8rem 1.2rem 0.4rem;
+    font-weight: 600;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 0.7rem;
+    padding: 0.65rem 1.2rem;
+    cursor: pointer; border: none; background: none;
+    color: var(--muted); font-family: 'Inter', sans-serif;
+    font-size: 0.82rem; font-weight: 500; width: 100%; text-align: left;
+    transition: all 0.18s; border-left: 3px solid transparent;
+    letter-spacing: 0.02em;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+  .nav-item.active {
+    background: var(--neon-dim); color: var(--neon);
+    border-left-color: var(--neon);
+  }
+  .nav-item .icon { font-size: 0.95rem; width: 18px; text-align: center; }
+
+  .nav-stats {
+    margin: auto 0 0;
+    padding: 1rem 1.2rem;
+    border-top: 1px solid var(--border);
+  }
+  .stat-row { display: flex; justify-content: space-between; margin-bottom: 0.4rem; }
+  .stat-label { font-size: 0.68rem; color: var(--muted); }
+  .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--neon); }
+
+  /* ── CONTENT PANELS ──────────────────────────────────────── */
+  .content {
+    overflow-y: auto;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    min-width: 0;
+    padding: 1.5rem;
+  }
+
+  .panel { display: none; }
+  .panel.active { 
+    display: flex; 
+    flex-direction: column; 
+    gap: 1.5rem; 
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .card-title {
+    font-family: 'Oswald', sans-serif; font-size: 0.95rem;
+    font-weight: 600; letter-spacing: 0.08em; color: #fff;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .card-body { padding: 1.25rem; }
+
+  /* ── UPLOAD ZONE ─────────────────────────────────────────── */
+  .upload-zone {
+    border: 2px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 2rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--neon); background: var(--neon-dim); }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-zone .uz-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+  .upload-zone .uz-title { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+  .upload-zone .uz-sub { font-size: 0.75rem; color: var(--muted); margin-top: 0.3rem; }
+  .upload-zone .uz-hint {
+    display: inline-block; margin-top: 0.8rem; padding: 0.3rem 0.8rem;
+    background: var(--neon-dim); border: 1px solid rgba(0,245,255,0.2);
+    border-radius: 20px; font-size: 0.68rem; color: var(--neon); letter-spacing: 0.1em;
+  }
+
+  /* ── BUTTONS ─────────────────────────────────────────────── */
+  .btn {
+    padding: 0.5rem 1.1rem;
+    border-radius: 7px; border: none; cursor: pointer;
+    font-family: 'Inter', sans-serif; font-size: 0.78rem;
+    font-weight: 600; letter-spacing: 0.04em;
+    transition: all 0.18s; display: inline-flex; align-items: center; gap: 0.4rem;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--neon), #00a8ff); color: #000; }
+  .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn-outline { background: transparent; border: 1px solid var(--border2); color: var(--text); }
+  .btn-outline:hover { background: rgba(255,255,255,0.06); }
+  .btn-danger { background: rgba(255,68,68,0.12); border: 1px solid rgba(255,68,68,0.3); color: var(--red); }
+  .btn-danger:hover { background: rgba(255,68,68,0.2); }
+  .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.7rem; }
+  .btn-green { background: rgba(0,255,136,0.12); border: 1px solid rgba(0,255,136,0.3); color: var(--green); }
+  .btn-green:hover { background: rgba(0,255,136,0.2); }
+
+  /* ── FORM GRID ───────────────────────────────────────────── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: 0.35rem; }
+  .form-group.full { grid-column: 1/-1; }
+  label { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  input[type=text], input[type=number], select, textarea {
+    padding: 0.55rem 0.8rem;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 7px; color: var(--text);
+    font-family: 'Inter', sans-serif; font-size: 0.85rem;
+    outline: none; transition: border-color 0.2s; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--neon); }
+  input[type=range] { width: 100%; accent-color: var(--neon); cursor: pointer; }
+
+  /* ── TABLE ───────────────────────────────────────────────── */
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%; border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  th {
+    text-align: left; padding: 0.6rem 0.9rem;
+    font-size: 0.62rem; font-weight: 600;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  td {
+    padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.025); }
+  .bib-cell { font-family: 'JetBrains Mono', monospace; color: var(--neon); font-weight: 500; }
+  .cat-cell { color: var(--muted); font-size: 0.75rem; }
+  .qr-cell { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; }
+  .qr-status {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    margin-right: 5px; vertical-align: middle; flex-shrink: 0;
+  }
+  .qr-status.has-qr { background: var(--green); box-shadow: 0 0 5px var(--green); }
+  .qr-status.no-qr  { background: var(--red); }
+  .edit-input {
+    background: transparent; border: none; border-bottom: 1px solid var(--border);
+    color: var(--text); font-family: 'Inter', sans-serif; font-size: 0.82rem;
+    padding: 0.1rem 0; outline: none; width: 100%;
+  }
+  .edit-input.qr-input { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+  .edit-input:focus { border-bottom-color: var(--neon); }
+
+  /* table search/filter bar */
+  .table-toolbar {
+    display: flex; align-items: center; gap: 0.7rem;
+    padding: 0.8rem 1.25rem; border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .table-search {
+    flex: 1; padding: 0.4rem 0.7rem;
+    background: var(--surface3); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text);
+    font-family: 'Inter', sans-serif; font-size: 0.8rem; outline: none;
+  }
+  .table-search:focus { border-color: var(--neon); }
+  .table-count { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+
+  /* ── TOAST ────────────────────────────────────────────────── */
+  #toast-container {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    display: flex; flex-direction: column; gap: 0.5rem;
+    z-index: 999; pointer-events: none;
+  }
+  .toast {
+    padding: 0.65rem 1.1rem;
+    border-radius: 8px; font-size: 0.8rem; font-weight: 500;
+    display: flex; align-items: center; gap: 0.5rem;
+    animation: toastIn 0.3s ease;
+    pointer-events: auto;
+    max-width: 320px;
+  }
+  .toast.success { background: rgba(0,255,136,0.15); border: 1px solid rgba(0,255,136,0.3); color: var(--green); }
+  .toast.error   { background: rgba(255,68,68,0.15); border: 1px solid rgba(255,68,68,0.3); color: var(--red); }
+  .toast.info    { background: rgba(0,245,255,0.12); border: 1px solid rgba(0,245,255,0.2); color: var(--neon); }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── TEST SCAN ────────────────────────────────────────────── */
+  .test-result {
+    margin-top: 1rem; padding: 1rem 1.2rem;
+    border-radius: 8px; display: none;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .test-result.show { display: block; }
+  .test-bib { font-family: 'Oswald', sans-serif; font-size: 2rem; color: var(--neon); }
+  .test-name { font-size: 1rem; font-weight: 600; margin-top: 0.2rem; }
+  .test-cat { color: var(--muted); font-size: 0.75rem; margin-top: 0.15rem; }
+
+  /* ── RANGE DISPLAY ────────────────────────────────────────── */
+  .range-val {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--neon); font-size: 1.1rem; font-weight: 500;
+    text-align: center; margin-top: 0.3rem;
+  }
+
+  /* ── BUMPER PREVIEW ───────────────────────────────────────── */
+  .bumper-preview {
+    width: 100%; max-height: 200px; border-radius: 8px;
+    border: 1px solid var(--border); object-fit: cover;
+    background: #000; display: none; margin-top: 0.8rem;
+  }
+  .bumper-preview.show { display: block; }
+
+  /* ── ALERT BOX ────────────────────────────────────────────── */
+  .alert {
+    padding: 0.7rem 1rem; border-radius: 7px;
+    font-size: 0.8rem; border: 1px solid;
+  }
+  .alert-info { background: var(--neon-dim); border-color: rgba(0,245,255,0.2); color: var(--neon); }
+  .alert-warn { background: rgba(255,107,53,0.1); border-color: rgba(255,107,53,0.3); color: var(--orange); }
+
+  /* ── LOADING ─────────────────────────────────────────────── */
+  .loading-row td { text-align: center; padding: 2rem; color: var(--muted); }
+
+  /* progress */
+  .upload-progress {
+    height: 3px; background: var(--border);
+    border-radius: 2px; margin-top: 0.8rem; overflow: hidden; display: none;
+  }
+  .upload-progress.show { display: block; }
+  .upload-bar {
+    height: 100%; background: linear-gradient(90deg, var(--neon), var(--orange));
+    width: 0%; transition: width 0.3s ease;
+    box-shadow: 0 0 6px var(--neon);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-left">
+      <div class="h-icon">⚙️</div>
+      <div>
+        <div class="h-title">ADMIN PANEL</div>
+        <div class="h-sub">Marathon Display System</div>
+      </div>
+    </div>
+    <div class="header-links">
+      <a class="ext-link" href="/scanner" target="_blank">📷 Scanner</a>
+      <a class="ext-link primary" href="/display" target="_blank">📺 Display</a>
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-label">Management</div>
+    <button class="nav-item active" data-panel="participants">
+      <span class="icon">👥</span> Participants
+    </button>
+    <button class="nav-item" data-panel="upload">
+      <span class="icon">📤</span> Import CSV
+    </button>
+    <button class="nav-item" data-panel="qr-decode">
+      <span class="icon">🔍</span> Decode QR PNG
+    </button>
+    <button class="nav-item" data-panel="display-settings">
+      <span class="icon">📺</span> Display
+    </button>
+    <button class="nav-item" data-panel="test-scan">
+      <span class="icon">🧪</span> Test Scan
+    </button>
+
+    <div class="nav-stats">
+      <div class="stat-row">
+        <span class="stat-label">Participants</span>
+        <span class="stat-val" id="nav-pcount">–</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">WebSocket</span>
+        <span class="stat-val" id="nav-ws">OFF</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- CONTENT -->
+  <div class="content" id="content">
+
+    <!-- ── PARTICIPANTS ───────────────────────────────────────── -->
+    <div class="panel active" id="panel-participants">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">👥 Participant List</div>
+          <div style="display:flex;gap:0.5rem">
+            <button class="btn btn-outline btn-sm" id="btn-add-row">+ Add</button>
+            <button class="btn btn-danger btn-sm" id="btn-clear-all">🗑 Clear All</button>
+            <button class="btn btn-outline btn-sm" id="btn-export">⬇ Export CSV</button>
+          </div>
+        </div>
+        <div class="table-toolbar">
+          <input class="table-search" id="search-input" type="text" placeholder="🔍  Search BIB, name, category…"/>
+          <div class="table-count" id="table-count">0 entries</div>
+        </div>
+        <div class="table-wrap">
+          <table id="participants-table">
+            <thead>
+              <tr>
+                <th style="width:90px">BIB</th>
+                <th>Name</th>
+                <th style="width:200px">
+                  QR Code
+                  <span style="font-weight:400;color:var(--muted);font-size:0.55rem;letter-spacing:0.08em;margin-left:4px">(isi QR di stiker bib)</span>
+                </th>
+                <th style="width:120px">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="participants-tbody">
+              <tr class="loading-row"><td colspan="4">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── IMPORT CSV ─────────────────────────────────────────── -->
+    <div class="panel" id="panel-upload">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📤 Import Participants CSV</div>
+        </div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:1rem">
+          <div class="alert alert-info">
+            CSV harus punya kolom: <strong>bib</strong> (atau BIB, number) dan <strong>name</strong> (atau Name).
+            Kolom <strong>qr</strong> opsional — tapi tanpanya QR scan tidak bisa match. Lebih mudah isi QR langsung di tabel Participants.
+          </div>
+
+          <div class="upload-zone" id="csv-zone">
+            <input type="file" id="csv-input" accept=".csv,.txt"/>
+            <div class="uz-icon">📄</div>
+            <div class="uz-title">Drop CSV file here or click to browse</div>
+            <div class="uz-sub">Supports UTF-8 and UTF-8 with BOM</div>
+            <div class="uz-hint">CSV FILE</div>
+          </div>
+          <div class="upload-progress" id="csv-progress">
+            <div class="upload-bar" id="csv-bar"></div>
+          </div>
+
+          <div style="display:flex;gap:0.7rem;align-items:center">
+            <input type="checkbox" id="csv-merge" style="width:auto;accent-color:var(--neon)"/>
+            <label for="csv-merge" style="text-transform:none;letter-spacing:normal;font-size:0.82rem;color:var(--text)">Merge with existing (uncheck to replace all)</label>
+          </div>
+
+          <button class="btn btn-primary" id="btn-upload-csv" style="align-self:flex-start">📤 Upload CSV</button>
+
+          <div id="csv-result" style="display:none" class="alert alert-info"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">📋 CSV Format Example</div></div>
+        <div class="card-body">
+          <pre style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--muted);line-height:1.7;overflow-x:auto">bib,name,qr
+SR-0101,BUDI SANTOSO,SR-0101
+SR-0102,MUHAMMAD FAUZAN,SR-0102
+SR-0103,SITI AMINAH,SR-0103</pre>
+          <div class="alert alert-warn" style="margin-top:0.8rem;font-size:0.78rem">
+            💡 Kolom <strong>qr</strong> harus <em>persis sama</em> dengan isi QR code di stiker (termasuk huruf besar/kecil dan tanda <code>-</code>).
+            Atau kamu bisa isi langsung di tabel Participants tanpa perlu CSV.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DISPLAY SETTINGS ───────────────────────────────────── -->
+    <div class="panel" id="panel-display-settings">
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">🎬 Display Settings</div></div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label>Event Name</label>
+              <input type="text" id="setting-event-name" placeholder="MARATHON EVENT"/>
+            </div>
+            <div class="form-group full">
+              <label>Event Subtitle (optional)</label>
+              <input type="text" id="setting-event-sub" placeholder="2026 City Series"/>
+            </div>
+            <div class="form-group full">
+              <label>Display Duration: <span id="dur-val" style="color:var(--neon)">7</span>s</label>
+              <input type="range" id="setting-duration" min="3" max="20" value="7" step="1"/>
+            </div>
+            <div class="form-group full">
+              <label>Scan Cooldown (same BIB)</label>
+              <select id="setting-cooldown">
+                <option value="0">No cooldown (scan same BIB unlimited times)</option>
+                <option value="2000">2 seconds</option>
+                <option value="5000">5 seconds</option>
+                <option value="10000">10 seconds</option>
+                <option value="30000">30 seconds</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:1rem">
+            <button class="btn btn-primary" id="btn-save-settings">💾 Save Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">🖼 Bumper / Standby Screen</div></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:1rem">
+          <div class="alert alert-info">
+            <strong>Mode Standby:</strong> Tampil saat belum ada yang scan. Bisa foto atau video (loop otomatis).
+          </div>
+          <div class="upload-zone" id="bumper-zone">
+            <input type="file" id="bumper-input" accept="image/*,video/mp4,video/webm"/>
+            <div class="uz-icon">🖼</div>
+            <div class="uz-title">Drop image atau video standby</div>
+            <div class="uz-sub">JPG, PNG, GIF, WebP, MP4, WebM</div>
+            <div class="uz-hint">STANDBY / BUMPER</div>
+          </div>
+          <button class="btn btn-primary" id="btn-upload-bumper" style="align-self:flex-start">📤 Upload Standby</button>
+          <img class="bumper-preview" id="bumper-preview-img" alt="Bumper preview"/>
+          <video class="bumper-preview" id="bumper-preview-vid" muted loop autoplay playsinline></video>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">🎯 Background Saat Scan (Active)</div></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:1rem">
+          <div class="alert alert-info">
+            <strong>Mode Active:</strong> Background yang muncul saat QR di-scan — menggantikan standby selama BIB/nama tampil.
+            Setelah durasi habis, otomatis kembali ke standby.<br/>
+            <span style="opacity:0.7;font-size:0.78rem">Jika tidak diisi, teks BIB/nama tampil di atas background standby.</span>
+          </div>
+          <div class="upload-zone" id="active-bg-zone">
+            <input type="file" id="active-bg-input" accept="image/*,video/mp4,video/webm"/>
+            <div class="uz-icon">🎯</div>
+            <div class="uz-title">Drop image atau video background active</div>
+            <div class="uz-sub">JPG, PNG, GIF, WebP, MP4, WebM</div>
+            <div class="uz-hint">SCAN ACTIVE</div>
+          </div>
+          <button class="btn btn-green" id="btn-upload-active-bg" style="align-self:flex-start">📤 Upload Active Background</button>
+          <img  id="active-bg-preview-img" style="display:none;max-height:120px;border-radius:8px;border:1px solid var(--border);object-fit:cover" alt="Active bg preview"/>
+          <video id="active-bg-preview-vid" style="display:none;max-height:120px;border-radius:8px;border:1px solid var(--border);object-fit:cover" muted loop autoplay playsinline></video>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ── TEST SCAN ─────────────────────────────────────────── -->
+    <div class="panel" id="panel-test-scan">
+      <div class="card">
+        <div class="card-header"><div class="card-title">🧪 Test Scan Simulator</div></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:1rem">
+          <div class="alert alert-warn">
+            This sends a simulated scan to all connected display screens. Use to test without a real QR code.
+          </div>
+          <div style="display:flex;gap:0.7rem;align-items:flex-end">
+            <div class="form-group" style="flex:1">
+              <label>BIB Number to Test</label>
+              <input type="text" id="test-bib-input" placeholder="e.g. 042" style="font-family:'JetBrains Mono',monospace;font-size:1.1rem;letter-spacing:0.1em;text-transform:uppercase"/>
+            </div>
+            <button class="btn btn-primary" id="btn-test-send" style="margin-bottom:0">🚀 Send to Display</button>
+          </div>
+          <div class="test-result" id="test-result"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">⚡ Quick Test — All Participants</div></div>
+        <div class="card-body">
+          <p style="color:var(--muted);font-size:0.82rem;margin-bottom:0.8rem">Click any row to instantly test-scan that participant.</p>
+          <div id="quick-test-list" style="display:flex;flex-wrap:wrap;gap:0.5rem">
+            <div style="color:var(--muted);font-size:0.8rem">Loading…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DECODE QR PNG ──────────────────────────────────────── -->
+    <div class="panel" id="panel-qr-decode">
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🔍 Decode QR dari File PNG</div>
+        </div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:1rem">
+          <div class="alert alert-info">
+            Upload semua file PNG QR code kamu sekaligus. Sistem akan decode isinya otomatis dan cocokkan ke peserta.
+            Setelah decode, klik <strong>Simpan Semua</strong> untuk menyimpan ke database.
+          </div>
+
+          <div class="upload-zone" id="qr-png-zone" style="cursor:pointer">
+            <input type="file" id="qr-png-input" accept="image/*" multiple style="position:absolute;inset:0;opacity:0;cursor:pointer"/>
+            <div class="uz-icon">🗂️</div>
+            <div class="uz-title">Pilih / Drop semua file QR PNG sekaligus</div>
+            <div class="uz-sub">Bisa pilih ratusan file sekaligus — Ctrl+A untuk select all</div>
+            <div class="uz-hint">PNG / JPG / WEBP</div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap">
+            <button class="btn btn-primary" id="btn-decode-all" disabled>🔍 Decode Semua</button>
+            <button class="btn btn-green" id="btn-save-qr-all" disabled>💾 Simpan Semua ke Database</button>
+            <span id="qr-decode-summary" style="font-size:0.78rem;color:var(--muted)"></span>
+          </div>
+
+          <!-- Progress -->
+          <div class="upload-progress" id="qr-decode-progress">
+            <div class="upload-bar" id="qr-decode-bar"></div>
+          </div>
+
+          <!-- Results table -->
+          <div id="qr-decode-results" style="display:none">
+            <div class="table-wrap">
+              <table id="qr-results-table">
+                <thead>
+                  <tr>
+                    <th style="width:160px">Nama File</th>
+                    <th style="width:200px">Isi QR (decoded)</th>
+                    <th style="width:100px">Match BIB</th>
+                    <th>Nama Peserta</th>
+                    <th style="width:80px">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="qr-results-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /panel-qr-decode -->
+
+  </div><!-- /content -->
+</div>
+
+<div id="toast-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  // ── State ────────────────────────────────────────────────────
+  let participants = [];
+  let settings = {};
+  let ws;
+  let reconnectDelay = 1000;
+
+  // ── DOM ──────────────────────────────────────────────────────
+  const navPcount   = document.getElementById('nav-pcount');
+  const navWs       = document.getElementById('nav-ws');
+  const tbody       = document.getElementById('participants-tbody');
+  const tableCount  = document.getElementById('table-count');
+  const searchInput = document.getElementById('search-input');
+
+  // ── Navigation ───────────────────────────────────────────────
+  document.querySelectorAll('.nav-item[data-panel]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`panel-${btn.dataset.panel}`).classList.add('active');
+    });
+  });
+
+  // ── WebSocket ─────────────────────────────────────────────────
+  function connectWS() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}?type=admin`);
+    ws.onopen = () => { navWs.textContent = 'ON'; navWs.style.color = 'var(--green)'; reconnectDelay = 1000; };
+    ws.onclose = () => {
+      navWs.textContent = 'OFF'; navWs.style.color = 'var(--red)';
+      setTimeout(connectWS, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 1.5, 8000);
+    };
+    ws.onmessage = ({ data }) => {
+      try {
+        const msg = JSON.parse(data);
+        if (msg.type === 'PARTICIPANTS_UPDATED') { navPcount.textContent = msg.count; loadParticipants(); }
+        if (msg.type === 'SETTINGS') applySettings(msg.data);
+      } catch(e) {}
+    };
+  }
+
+  // ── Participants ─────────────────────────────────────────────
+  async function loadParticipants() {
+    try {
+      const res = await fetch('/api/participants');
+      participants = await res.json();
+      navPcount.textContent = participants.length;
+      renderTable(participants);
+      renderQuickTest(participants);
+    } catch(e) { toast('Failed to load participants', 'error'); }
+  }
+
+  function renderTable(data) {
+    const q = searchInput.value.toLowerCase();
+    const filtered = q ? data.filter(p =>
+      p.bib.toLowerCase().includes(q) ||
+      p.name.toLowerCase().includes(q) ||
+      (p.qr||'').toLowerCase().includes(q)
+    ) : data;
+
+    tableCount.textContent = `${filtered.length} of ${data.length} entries`;
+
+    // Hitung berapa yang sudah ada QR
+    const withQr = data.filter(p => p.qr && p.qr.trim()).length;
+    tableCount.textContent = `${filtered.length} of ${data.length} entries — QR: ${withQr}/${data.length} terdaftar`;
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr class="loading-row"><td colspan="4" style="color:var(--muted)">No participants found</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(p => {
+      const hasQr = !!(p.qr && p.qr.trim());
+      return `
+      <tr data-bib="${escHtml(p.bib)}">
+        <td class="bib-cell">${escHtml(p.bib)}</td>
+        <td><input class="edit-input" data-field="name" value="${escHtml(p.name)}" placeholder="Nama"/></td>
+        <td>
+          <div style="display:flex;align-items:center;gap:5px">
+            <span class="qr-status ${hasQr ? 'has-qr' : 'no-qr'}" title="${hasQr ? 'QR terdaftar' : 'Belum ada QR'}"></span>
+            <input class="edit-input qr-input" data-field="qr" value="${escHtml(p.qr||'')}" placeholder="Ketik / paste isi QR code…" style="flex:1"/>
+          </div>
+        </td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-green btn-sm btn-save-row">Simpan</button>
+          <button class="btn btn-danger btn-sm btn-del-row" style="margin-left:0.3rem">✕</button>
+        </td>
+      </tr>
+    `}).join('');
+
+    // Save row
+    tbody.querySelectorAll('.btn-save-row').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const row = e.target.closest('tr');
+        const bib = row.dataset.bib;
+        const name = row.querySelector('[data-field=name]').value.trim();
+        const qr   = row.querySelector('[data-field=qr]').value.trim();
+        if (!name) return toast('Nama wajib diisi', 'error');
+        const res = await fetch(`/api/participants/${bib}`, {
+          method: 'PUT',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ name, qr })
+        });
+        if (res.ok) {
+          toast(`✓ Tersimpan — BIB ${bib}${qr ? ` | QR: ${qr}` : ''}`, 'success');
+          await loadParticipants();
+        } else {
+          toast('Gagal menyimpan', 'error');
+        }
+      });
+    });
+
+    // Delete row
+    tbody.querySelectorAll('.btn-del-row').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const row = e.target.closest('tr');
+        const bib = row.dataset.bib;
+        if (!confirm(`Hapus BIB ${bib}?`)) return;
+        await fetch(`/api/participants/${bib}`, { method: 'DELETE' });
+        await loadParticipants();
+        toast(`Deleted BIB ${bib}`, 'info');
+      });
+    });
+  }
+
+  searchInput.addEventListener('input', () => renderTable(participants));
+
+  // Add row
+  document.getElementById('btn-add-row').addEventListener('click', async () => {
+    const bib = prompt('Nomor BIB:');
+    if (!bib) return;
+    const name = prompt('Nama peserta:');
+    if (!name) return;
+    const qr = prompt('Isi QR code (kosongkan jika belum ada):') || '';
+    await fetch('/api/participants', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ bib, name, qr })
+    });
+    await loadParticipants();
+    toast('Peserta ditambahkan', 'success');
+  });
+
+  // Clear all
+  document.getElementById('btn-clear-all').addEventListener('click', async () => {
+    if (!confirm('Delete ALL participants? This cannot be undone.')) return;
+    await fetch('/api/participants', { method: 'DELETE' });
+    await loadParticipants();
+    toast('All participants cleared', 'info');
+  });
+
+  // Export CSV
+  document.getElementById('btn-export').addEventListener('click', () => {
+    const rows = ['bib,name,qr'];
+    participants.forEach(p => rows.push(`${csvQ(p.bib)},${csvQ(p.name)},${csvQ(p.qr)}`));
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'participants.csv';
+    a.click();
+  });
+  function csvQ(v) { return `"${(v||'').replace(/"/g,'""')}"`; }
+
+  // ── CSV Upload ────────────────────────────────────────────────
+  let csvFile = null;
+  const csvInput   = document.getElementById('csv-input');
+  const csvZone    = document.getElementById('csv-zone');
+  const csvResult  = document.getElementById('csv-result');
+  const csvProgress = document.getElementById('csv-progress');
+  const csvBar     = document.getElementById('csv-bar');
+  const csvMerge   = document.getElementById('csv-merge');
+
+  csvInput.addEventListener('change', e => { csvFile = e.target.files[0]; csvZone.querySelector('.uz-title').textContent = csvFile ? csvFile.name : 'Drop CSV file here'; });
+
+  ['dragover','dragleave','drop'].forEach(ev => {
+    csvZone.addEventListener(ev, e => {
+      e.preventDefault();
+      if (ev === 'dragover') csvZone.classList.add('drag');
+      else if (ev === 'dragleave') csvZone.classList.remove('drag');
+      else { csvZone.classList.remove('drag'); csvFile = e.dataTransfer.files[0]; csvZone.querySelector('.uz-title').textContent = csvFile ? csvFile.name : ''; }
+    });
+  });
+
+  document.getElementById('btn-upload-csv').addEventListener('click', async () => {
+    if (!csvFile) return toast('Select a CSV file first', 'error');
+
+    // Optionally clear first
+    if (!csvMerge.checked) {
+      await fetch('/api/participants', { method: 'DELETE' });
+    }
+
+    const fd = new FormData();
+    fd.append('csv', csvFile);
+
+    csvProgress.classList.add('show');
+    csvBar.style.width = '30%';
+
+    try {
+      const res = await fetch('/api/upload-csv', { method: 'POST', body: fd });
+      csvBar.style.width = '100%';
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      csvResult.style.display = 'block';
+      csvResult.textContent = `✓ Imported ${data.imported} participants (${data.skipped} skipped). Total: ${data.total}.`;
+      await loadParticipants();
+      toast(`Imported ${data.imported} participants`, 'success');
+    } catch(e) {
+      toast(`Upload error: ${e.message}`, 'error');
+    } finally {
+      setTimeout(() => { csvProgress.classList.remove('show'); csvBar.style.width = '0%'; }, 1000);
+    }
+  });
+
+  // ── Settings ─────────────────────────────────────────────────
+  const durRange  = document.getElementById('setting-duration');
+  const durVal    = document.getElementById('dur-val');
+  const eventName = document.getElementById('setting-event-name');
+  const eventSub  = document.getElementById('setting-event-sub');
+  const cooldown  = document.getElementById('setting-cooldown');
+
+  durRange.addEventListener('input', () => { durVal.textContent = durRange.value; });
+
+  async function loadSettings() {
+    try {
+      const res = await fetch('/api/settings');
+      settings = await res.json();
+      applySettings(settings);
+    } catch(e) {}
+  }
+
+  function applySettings(s) {
+    if (s.displayDuration !== undefined) { durRange.value = s.displayDuration; durVal.textContent = s.displayDuration; }
+    if (s.eventName !== undefined) eventName.value = s.eventName;
+    if (s.eventSubtitle !== undefined) eventSub.value = s.eventSubtitle;
+    if (s.scanCooldown !== undefined) cooldown.value = s.scanCooldown;
+    if (s.bumperFile) showBumperPreview(s.bumperFile, s.bumperType);
+  }
+
+  document.getElementById('btn-save-settings').addEventListener('click', async () => {
+    const body = {
+      displayDuration: parseInt(durRange.value),
+      eventName: eventName.value.trim(),
+      eventSubtitle: eventSub.value.trim(),
+      scanCooldown: parseInt(cooldown.value),
+    };
+    const res = await fetch('/api/settings', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (res.ok) toast('Settings saved & broadcast to displays', 'success');
+    else toast('Failed to save settings', 'error');
+  });
+
+  // ── Bumper Upload ─────────────────────────────────────────────
+  let bumperFile = null;
+  const bumperInput    = document.getElementById('bumper-input');
+  const bumperZone     = document.getElementById('bumper-zone');
+  const bumperPreviewI = document.getElementById('bumper-preview-img');
+  const bumperPreviewV = document.getElementById('bumper-preview-vid');
+
+  bumperInput.addEventListener('change', e => {
+    bumperFile = e.target.files[0];
+    if (bumperFile) {
+      bumperZone.querySelector('.uz-title').textContent = bumperFile.name;
+      const url = URL.createObjectURL(bumperFile);
+      const isVideo = bumperFile.type.startsWith('video');
+      showBumperPreview(url, isVideo ? 'video' : 'image');
+    }
+  });
+
+  function showBumperPreview(url, type) {
+    if (type === 'video') {
+      bumperPreviewI.classList.remove('show');
+      bumperPreviewV.classList.add('show');
+      bumperPreviewV.src = url;
+    } else {
+      bumperPreviewV.classList.remove('show');
+      bumperPreviewI.classList.add('show');
+      bumperPreviewI.src = url;
+    }
+  }
+
+  document.getElementById('btn-upload-bumper').addEventListener('click', async () => {
+    if (!bumperFile) return toast('Select a file first', 'error');
+    const fd = new FormData();
+    fd.append('bumper', bumperFile);
+    const res = await fetch('/api/upload-bumper', { method: 'POST', body: fd });
+    if (res.ok) toast('✅ Standby background diupload!', 'success');
+    else toast('Upload gagal', 'error');
+  });
+
+  // ── Active Background upload ───────────────────────────────────
+  let activeBgFile = null;
+  const activeBgInput    = document.getElementById('active-bg-input');
+  const activeBgZone     = document.getElementById('active-bg-zone');
+  const activeBgPrevI    = document.getElementById('active-bg-preview-img');
+  const activeBgPrevV    = document.getElementById('active-bg-preview-vid');
+
+  activeBgInput.addEventListener('change', e => {
+    activeBgFile = e.target.files[0];
+    if (activeBgFile) {
+      activeBgZone.querySelector('.uz-title').textContent = activeBgFile.name;
+      const url = URL.createObjectURL(activeBgFile);
+      const isVideo = activeBgFile.type.startsWith('video');
+      activeBgPrevI.style.display = isVideo ? 'none' : 'block';
+      activeBgPrevV.style.display = isVideo ? 'block' : 'none';
+      if (isVideo) { activeBgPrevV.src = url; }
+      else         { activeBgPrevI.src = url; }
+    }
+  });
+
+  document.getElementById('btn-upload-active-bg').addEventListener('click', async () => {
+    if (!activeBgFile) return toast('Pilih file dulu', 'error');
+    const fd = new FormData();
+    fd.append('activeBg', activeBgFile);
+    const res = await fetch('/api/upload-active-bg', { method: 'POST', body: fd });
+    if (res.ok) toast('✅ Active background diupload & dikirim ke display!', 'success');
+    else toast('Upload gagal', 'error');
+  });
+
+  // ── Test Scan ─────────────────────────────────────────────────
+  const testBibInput = document.getElementById('test-bib-input');
+  const testResult   = document.getElementById('test-result');
+
+  document.getElementById('btn-test-send').addEventListener('click', () => doTestScan(testBibInput.value.trim().toUpperCase()));
+
+  testBibInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-test-send').click(); });
+
+  testBibInput.addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); });
+
+  async function doTestScan(bib) {
+    if (!bib) return toast('Enter a BIB number', 'error');
+    try {
+      const res = await fetch('/api/test-scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({bib}) });
+      const data = await res.json();
+      testResult.classList.add('show');
+      if (data.found) {
+        testResult.style.borderColor = 'rgba(0,245,255,0.3)';
+        testResult.innerHTML = `
+          <div class="test-bib">${escHtml(data.bib)}</div>
+          <div class="test-name">${escHtml(data.participant.name)}</div>
+          <div class="test-cat">${escHtml(data.participant.category || '')} ${data.isTest ? '<span style="color:var(--orange);font-size:0.65rem;letter-spacing:0.1em">● TEST</span>' : ''}</div>
+        `;
+        toast(`✓ Sent BIB ${data.bib} to display`, 'success');
+      } else {
+        testResult.style.borderColor = 'rgba(255,68,68,0.3)';
+        testResult.innerHTML = `<div style="color:var(--red)">BIB <strong>${escHtml(data.bib)}</strong> not found in database</div>`;
+        toast('BIB not found', 'error');
+      }
+    } catch(e) { toast('Test scan failed', 'error'); }
+  }
+
+  function renderQuickTest(data) {
+    const container = document.getElementById('quick-test-list');
+    if (!data.length) { container.innerHTML = '<div style="color:var(--muted);font-size:0.8rem">No participants loaded</div>'; return; }
+    container.innerHTML = data.slice(0, 60).map(p => `
+      <button class="btn btn-outline btn-sm quick-btn" data-bib="${escHtml(p.bib)}" title="${escHtml(p.name)}">
+        ${escHtml(p.bib)}
+      </button>
+    `).join('');
+    container.querySelectorAll('.quick-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        testBibInput.value = btn.dataset.bib;
+        doTestScan(btn.dataset.bib);
+        document.querySelector('.nav-item[data-panel=test-scan]').click();
+      });
+    });
+  }
+
+  // ── Toast ─────────────────────────────────────────────────────
+  function toast(msg, type = 'info') {
+    const tc = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = msg;
+    tc.appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  function escHtml(str) {
+    return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── QR PNG Batch Decoder ──────────────────────────────────────
+  (function() {
+    const pngInput    = document.getElementById('qr-png-input');
+    const pngZone     = document.getElementById('qr-png-zone');
+    const btnDecodeAll = document.getElementById('btn-decode-all');
+    const btnSaveAll  = document.getElementById('btn-save-qr-all');
+    const summary     = document.getElementById('qr-decode-summary');
+    const progressWrap = document.getElementById('qr-decode-progress');
+    const progressBar  = document.getElementById('qr-decode-bar');
+    const resultsWrap  = document.getElementById('qr-decode-results');
+    const resultsTbody = document.getElementById('qr-results-tbody');
+
+    let selectedFiles = [];
+    let decodeResults = []; // [{file, qrContent, bib, name, matched}]
+
+    // Normalize: same logic as server
+    function normalizeStr(v) {
+      return String(v||'').trim().toUpperCase()
+        .replace(/\s*-\s*/g, '-')
+        .replace(/\s+/g, ' ')
+        .replace(/^0+([1-9])/, '$1')
+        .trim();
+    }
+
+    // Extract likely BIB from filename: "SR - 0112.png" → "SR-0112"
+    function bibFromFilename(filename) {
+      const base = filename.replace(/\.[^.]+$/, ''); // hapus ekstensi
+      return normalizeStr(base);
+    }
+
+    // File select handler
+    function handleFiles(files) {
+      selectedFiles = Array.from(files).filter(f => f.type.startsWith('image/') || /\.(png|jpg|jpeg|webp|gif)$/i.test(f.name));
+      if (selectedFiles.length === 0) return;
+      pngZone.querySelector('.uz-title').textContent = `${selectedFiles.length} file dipilih`;
+      btnDecodeAll.disabled = false;
+      btnSaveAll.disabled = true;
+      decodeResults = [];
+      resultsWrap.style.display = 'none';
+      summary.textContent = `${selectedFiles.length} file siap didecode`;
+    }
+
+    pngInput.addEventListener('change', e => handleFiles(e.target.files));
+
+    ['dragover','dragleave','drop'].forEach(ev => {
+      pngZone.addEventListener(ev, e => {
+        e.preventDefault();
+        if (ev === 'dragover') pngZone.classList.add('drag');
+        else if (ev === 'dragleave') pngZone.classList.remove('drag');
+        else {
+          pngZone.classList.remove('drag');
+          handleFiles(e.dataTransfer.files);
+        }
+      });
+    });
+
+    // Decode single image file → QR content string or null
+    function decodeImageFile(file) {
+      return new Promise(resolve => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0);
+          try {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+            resolve(code ? code.data.trim() : null);
+          } catch(e) {
+            resolve(null);
+          }
+          URL.revokeObjectURL(url);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+        img.src = url;
+      });
+    }
+
+    // DECODE ALL button
+    btnDecodeAll.addEventListener('click', async () => {
+      if (!selectedFiles.length) return;
+      btnDecodeAll.disabled = true;
+      btnSaveAll.disabled = true;
+      decodeResults = [];
+      resultsWrap.style.display = 'none';
+      progressWrap.classList.add('show');
+      progressBar.style.width = '0%';
+
+      // Ambil daftar peserta terkini untuk matching
+      let pMap = {};
+      try {
+        const r = await fetch('/api/participants');
+        const arr = await r.json();
+        arr.forEach(p => {
+          pMap[normalizeStr(p.bib)] = p;
+          if (p.qr) pMap[normalizeStr(p.qr)] = p;
+        });
+      } catch(e) {}
+
+      let matched = 0, failed = 0, notFound = 0;
+
+      for (let i = 0; i < selectedFiles.length; i++) {
+        const file = selectedFiles[i];
+        progressBar.style.width = `${Math.round((i + 1) / selectedFiles.length * 100)}%`;
+
+        const qrContent = await decodeImageFile(file);
+        const bibFromName = bibFromFilename(file.name);
+
+        // Cari peserta: coba QR content dulu, lalu dari nama file
+        let participant = null;
+        if (qrContent) {
+          participant = pMap[normalizeStr(qrContent)] || pMap[bibFromName] || null;
+        } else {
+          participant = pMap[bibFromName] || null;
+        }
+
+        const result = {
+          file: file.name,
+          qrContent: qrContent,
+          bibFromName: bibFromName,
+          participant: participant,
+          matched: !!participant,
+        };
+
+        decodeResults.push(result);
+        if (!qrContent) failed++;
+        else if (participant) matched++;
+        else notFound++;
+      }
+
+      progressBar.style.width = '100%';
+      setTimeout(() => progressWrap.classList.remove('show'), 800);
+
+      // Render results
+      renderDecodeResults();
+      resultsWrap.style.display = 'block';
+      summary.textContent = `✓ ${matched} cocok • ⚠ ${notFound} QR ok tapi peserta tidak ditemukan • ✗ ${failed} gagal decode`;
+      btnDecodeAll.disabled = false;
+      if (matched > 0 || notFound > 0) btnSaveAll.disabled = false;
+    });
+
+    function renderDecodeResults() {
+      resultsTbody.innerHTML = decodeResults.map((r, i) => {
+        const statusIcon = !r.qrContent ? '❌ Gagal' : r.matched ? '✅ Match' : '⚠️ Tidak ditemukan';
+        const statusColor = !r.qrContent ? 'var(--red)' : r.matched ? 'var(--green)' : 'var(--orange)';
+        const qrDisplay = r.qrContent || '<span style="color:var(--red);font-size:0.72rem">Tidak terbaca</span>';
+        const bibDisplay = r.participant ? `<span style="color:var(--neon);font-family:monospace">${escHtml(r.participant.bib)}</span>` : `<span style="color:var(--muted)">${escHtml(r.bibFromName)}</span>`;
+        const nameDisplay = r.participant ? escHtml(r.participant.name) : '<span style="color:var(--muted)">–</span>';
+        return `
+          <tr>
+            <td style="font-size:0.72rem;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(r.file)}">${escHtml(r.file)}</td>
+            <td style="font-family:monospace;font-size:0.78rem">${typeof qrDisplay === 'string' && r.qrContent ? escHtml(r.qrContent) : qrDisplay}</td>
+            <td>${bibDisplay}</td>
+            <td>${nameDisplay}</td>
+            <td style="color:${statusColor};font-size:0.72rem;font-weight:600">${statusIcon}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // SAVE ALL button
+    btnSaveAll.addEventListener('click', async () => {
+      const toSave = decodeResults.filter(r => r.qrContent && r.participant);
+      if (!toSave.length) return toast('Tidak ada data untuk disimpan', 'error');
+
+      btnSaveAll.disabled = true;
+      progressWrap.classList.add('show');
+      progressBar.style.width = '0%';
+
+      let saved = 0;
+      for (let i = 0; i < toSave.length; i++) {
+        const r = toSave[i];
+        progressBar.style.width = `${Math.round((i + 1) / toSave.length * 100)}%`;
+        try {
+          await fetch(`/api/participants/${encodeURIComponent(r.participant.bib)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: r.participant.name, qr: r.qrContent })
+          });
+          saved++;
+        } catch(e) {}
+      }
+
+      progressBar.style.width = '100%';
+      setTimeout(() => progressWrap.classList.remove('show'), 800);
+
+      toast(`✅ ${saved} QR berhasil disimpan ke database!`, 'success');
+      btnSaveAll.disabled = false;
+      summary.textContent = `✅ ${saved} QR tersimpan ke database`;
+
+      // Refresh participants table
+      await loadParticipants();
+    });
+  })();
+
+  // ── Init ─────────────────────────────────────────────────────
+  connectWS();
+  loadParticipants();
+  loadSettings();
+})();
+</script>
+</body>
+</html>

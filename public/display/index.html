@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Marathon Display — Live Output</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+  }
+
+  /* ══ STAGE ════════════════════════════════════════════════ */
+  #stage {
+    width: 100vw; height: 100vh;
+    position: relative; overflow: hidden;
+  }
+
+  /* ══ LAYER HELPER ═════════════════════════════════════════ */
+  .bg-layer {
+    position: absolute; inset: 0;
+    transition: opacity 0.7s ease;
+  }
+  .bg-layer img,
+  .bg-layer video {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  .bg-layer .default-slot {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+
+  /* ══ STANDBY LAYER (z=1, default terlihat) ════════════════ */
+  #standby-layer {
+    z-index: 1;
+    opacity: 1;
+    background: #000;
+  }
+  #standby-default .pulse {
+    font-size: 0.85rem;
+    letter-spacing: 0.35em;
+    color: rgba(255,255,255,0.25);
+    text-transform: uppercase;
+    animation: pulseText 2.5s ease-in-out infinite;
+  }
+  @keyframes pulseText {
+    0%, 100% { opacity: 0.2; }
+    50%       { opacity: 0.6; }
+  }
+
+  /* ══ ACTIVE LAYER (z=2, muncul saat scan) ═════════════════ */
+  #active-layer {
+    z-index: 2;
+    opacity: 0;         /* tersembunyi saat standby */
+    background: transparent;
+  }
+  #active-layer.show { opacity: 1; }
+
+  /* ══ RUNNER OVERLAY ═══════════════════════════════════════ */
+  #runner-overlay {
+    position: absolute; inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 25vh;   /* ← GESER POSISI KE BAWAH */
+  }
+  #runner-overlay.active { opacity: 1; }
+
+  .runner-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.5rem;   /* ← JARAK antar BIB dan NAMA */
+  }
+
+  /* ── BIB NUMBER ───────────────────────────────────────── */
+  .bib-row {
+    display: flex; align-items: baseline;
+    justify-content: center;
+    transform: translateY(40px); opacity: 0;
+    transition: transform 0.5s cubic-bezier(0.16,1,0.3,1),
+                opacity   0.5s cubic-bezier(0.16,1,0.3,1);
+  }
+  .bib-row.in { transform: translateY(0); opacity: 1; }
+
+  .bib-number {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(5rem, 13vw, 11rem);   /* ← UKURAN BIB */
+    font-weight: 700;
+    line-height: 0.88;
+    color: #083A30;                         /* ← WARNA BIB */
+    letter-spacing: -0.01em;
+    text-shadow: none;
+  }
+
+  /* ── NAME ─────────────────────────────────────────────── */
+  .name-row {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 0.25rem;
+    transform: translateY(30px); opacity: 0;
+    transition: transform 0.5s cubic-bezier(0.16,1,0.3,1) 0.12s,
+                opacity   0.5s cubic-bezier(0.16,1,0.3,1) 0.12s;
+  }
+  .name-row.in { transform: translateY(0); opacity: 1; }
+
+  .runner-name {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(2rem, 5vw, 4.5rem);   /* ← UKURAN NAMA */
+    font-weight: 600;
+    color: #083A30;                          /* ← WARNA NAMA */
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    line-height: 1;
+    text-shadow: none;
+  }
+
+  /* ── COUNTDOWN BAR ────────────────────────────────────── */
+  #countdown-bar {
+    position: absolute;
+    bottom: 0; left: 0;
+    height: 3px;
+    background: rgba(255,255,255,0.6);
+    width: 100%;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: none;
+    z-index: 20;
+  }
+
+  /* ── STATUS DOT ───────────────────────────────────────── */
+  #status-dot {
+    position: fixed; top: 1rem; right: 1.2rem;
+    z-index: 99;
+    display: flex; align-items: center; gap: 0.4rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.6rem; letter-spacing: 0.15em;
+    color: rgba(255,255,255,0.2); text-transform: uppercase;
+  }
+  #status-dot .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+  }
+  #status-dot.connected .dot { background: rgba(255,255,255,0.5); }
+  #status-dot.scanning  .dot { background: #fff; animation: blinkDot 0.3s ease infinite alternate; }
+  @keyframes blinkDot { from{opacity:1} to{opacity:0.2} }
+
+  /* ── NOT FOUND FLASH ──────────────────────────────────── */
+  #not-found-flash {
+    position: absolute; inset: 0; z-index: 15;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  #not-found-flash.show { opacity: 1; }
+  #not-found-flash span {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(1.2rem, 3vw, 2.2rem);
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 0.2em;
+    text-shadow: 0 2px 15px rgba(0,0,0,0.8);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- ══ LAYER 1: STANDBY (bumper) ══════════════════════════ -->
+  <div class="bg-layer" id="standby-layer">
+    <img  id="standby-img"   alt="Standby bumper"/>
+    <video id="standby-video" loop muted autoplay playsinline></video>
+    <div  id="standby-default" class="default-slot">
+      <div class="pulse">● READY TO SCAN</div>
+    </div>
+  </div>
+
+  <!-- ══ LAYER 2: ACTIVE (background saat scan) ═════════════ -->
+  <div class="bg-layer" id="active-layer">
+    <img  id="active-img"   alt="Active background"/>
+    <video id="active-video" loop muted autoplay playsinline></video>
+    <!-- Jika tidak ada active bg, layer ini transparan → terlihat standby -->
+  </div>
+
+  <!-- ══ RUNNER OVERLAY (teks BIB + Nama) ═══════════════════ -->
+  <div id="runner-overlay">
+    <div class="runner-card">
+      <div class="bib-row" id="bib-row">
+        <div class="bib-number" id="bib-number"></div>
+      </div>
+      <div class="name-row" id="name-row">
+        <div class="runner-name" id="runner-name"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOT FOUND FLASH -->
+  <div id="not-found-flash"><span>BIB TIDAK DITEMUKAN</span></div>
+
+  <!-- COUNTDOWN BAR -->
+  <div id="countdown-bar"></div>
+
+  <!-- STATUS DOT -->
+  <div id="status-dot">
+    <div class="dot"></div>
+    <span id="status-text">CONNECTING</span>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const overlay      = document.getElementById('runner-overlay');
+  const bibRow       = document.getElementById('bib-row');
+  const bibNumber    = document.getElementById('bib-number');
+  const nameRow      = document.getElementById('name-row');
+  const runnerName   = document.getElementById('runner-name');
+  const notFound     = document.getElementById('not-found-flash');
+  const statusDot    = document.getElementById('status-dot');
+  const statusText   = document.getElementById('status-text');
+  const countdownBar = document.getElementById('countdown-bar');
+
+  // Standby layer elements
+  const standbyLayer   = document.getElementById('standby-layer');
+  const standbyImg     = document.getElementById('standby-img');
+  const standbyVideo   = document.getElementById('standby-video');
+  const standbyDefault = document.getElementById('standby-default');
+
+  // Active layer elements
+  const activeLayer  = document.getElementById('active-layer');
+  const activeImg    = document.getElementById('active-img');
+  const activeVideo  = document.getElementById('active-video');
+
+  let hideTimer = null;
+  let hasActiveBg = false;   // apakah active bg sudah di-upload
+
+  // ── Set standby background (bumper) ──────────────────────
+  function setStandbyBg(file, type) {
+    standbyDefault.style.display = 'none';
+    if (type === 'video') {
+      standbyImg.style.display = 'none';
+      standbyVideo.style.display = 'block';
+      standbyVideo.src = file;
+      standbyVideo.play().catch(() => {});
+    } else {
+      standbyVideo.style.display = 'none';
+      standbyImg.style.display = 'block';
+      standbyImg.src = file;
+    }
+  }
+
+  // ── Set active background (scan bg) ──────────────────────
+  function setActiveBg(file, type) {
+    hasActiveBg = true;
+    if (type === 'video') {
+      activeImg.style.display = 'none';
+      activeVideo.style.display = 'block';
+      activeVideo.src = file;
+    } else {
+      activeVideo.style.display = 'none';
+      activeImg.style.display = 'block';
+      activeImg.src = file;
+    }
+  }
+
+  // ── Cross-fade: standby → active ─────────────────────────
+  function showActiveBg() {
+    if (!hasActiveBg) return;  // kalau belum ada active bg, biarkan standby
+    if (activeVideo.src) activeVideo.play().catch(() => {});
+    activeLayer.classList.add('show');
+  }
+
+  // ── Cross-fade: active → standby ─────────────────────────
+  function showStandbyBg() {
+    activeLayer.classList.remove('show');
+    if (activeVideo.src) {
+      setTimeout(() => activeVideo.pause(), 700);
+    }
+  }
+
+  // ── WebSocket ─────────────────────────────────────────────
+  let ws, reconnectDelay = 1000;
+
+  function connectWS() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}?type=display`);
+    ws.onopen = () => { statusDot.className = 'connected'; statusText.textContent = 'LIVE'; reconnectDelay = 1000; };
+    ws.onclose = () => {
+      statusDot.className = '';
+      statusText.textContent = 'RECONNECTING';
+      setTimeout(connectWS, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 1.5, 10000);
+    };
+    ws.onerror = () => ws.close();
+    ws.onmessage = ({ data }) => {
+      try { handleMessage(JSON.parse(data)); } catch(e) {}
+    };
+  }
+
+  function handleMessage(msg) {
+    if (msg.type === 'SCAN_RESULT') {
+      statusDot.className = 'connected scanning';
+      setTimeout(() => { if (statusDot.className.includes('scanning')) statusDot.className = 'connected'; }, 800);
+      if (msg.found) showRunner(msg);
+      else flashNotFound();
+    }
+    if (msg.type === 'BUMPER')    setStandbyBg(msg.data.file, msg.data.fileType);
+    if (msg.type === 'ACTIVE_BG') setActiveBg(msg.data.file, msg.data.fileType);
+  }
+
+  // ── Show runner ───────────────────────────────────────────
+  function showRunner(msg) {
+    clearHideTimer();
+
+    const p = msg.participant;
+    const duration = (msg.displayDuration || 7) * 1000;
+
+    bibNumber.textContent = msg.bib;
+    runnerName.textContent = p.name.toUpperCase();
+
+    // Reset
+    bibRow.classList.remove('in');
+    nameRow.classList.remove('in');
+    overlay.classList.remove('active');
+    void overlay.offsetWidth;
+
+    // Cross-fade ke active background
+    showActiveBg();
+
+    // Animate in teks
+    overlay.classList.add('active');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      bibRow.classList.add('in');
+      setTimeout(() => nameRow.classList.add('in'), 150);
+    }));
+
+    startCountdown(duration);
+    hideTimer = setTimeout(hideRunner, duration);
+  }
+
+  // ── Hide runner → kembali ke standby ─────────────────────
+  function hideRunner() {
+    clearHideTimer();
+    // Fade out teks dulu
+    overlay.classList.remove('active');
+    // Reset elemen setelah fade
+    setTimeout(() => {
+      bibRow.classList.remove('in');
+      nameRow.classList.remove('in');
+    }, 250);
+    // Cross-fade kembali ke standby
+    setTimeout(() => showStandbyBg(), 150);
+    // Reset countdown
+    countdownBar.style.transition = 'none';
+    countdownBar.style.transform = 'scaleX(0)';
+  }
+
+  function flashNotFound() {
+    notFound.classList.add('show');
+    setTimeout(() => notFound.classList.remove('show'), 700);
+  }
+
+  function startCountdown(duration) {
+    countdownBar.style.transition = 'none';
+    countdownBar.style.transform = 'scaleX(1)';
+    void countdownBar.offsetWidth;
+    countdownBar.style.transition = `transform ${duration}ms linear`;
+    countdownBar.style.transform = 'scaleX(0)';
+  }
+
+  function clearHideTimer() {
+    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+  }
+
+  connectWS();
+})();
+</script>
+</body>
+</html>

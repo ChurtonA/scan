@@ -1,0 +1,10 @@
+{
+  "displayDuration": 10,
+  "eventName": "SEMANGGI RUN",
+  "eventSubtitle": "",
+  "bumperFile": "/uploads/bumper.jpg",
+  "bumperType": "image",
+  "activeBgFile": "/uploads/bumper.png",
+  "activeBgType": "image",
+  "scanCooldown": 0
+}
