@@ -1,4 +1,4 @@
-# Marathon Display System
+# Run Display System
 
 Real-time QR scanner → LED display system for running events and marathons.
 
